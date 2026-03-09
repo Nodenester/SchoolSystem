@@ -1,0 +1,119 @@
+﻿@using Microsoft.CodeAnalysis.Elfie.Serialization;
+@using SchoolSystem.Data;
+
+<div class="modal @ModalClass" tabindex="-1" role="dialog" style="display:@ModalDisplay">
+    <div class="modal-dialog" role="document" style="display: flex;height: 89vh;align-items: center;justify-content: center;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Välj Student Lista</h5>
+                <button type="button" class="close" data-dismiss="modal" @onclick="() => Close()" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <label for="formFile" class="form-label">Välj en csv fil; Namn,Efternamn,Adress</label>
+                <InputFile OnChange="OnChangeFile" class="form-control" id="formFile" accept=".csv" />
+                <br />
+                @if (Students.Count() > 0)
+                {
+                    <h6>Är detta rätt formaterat?</h6>
+                    <p>Det är @StudentAmount elever</p>
+                }
+                <div style="max-height: 178px; overflow-y:auto">
+                    <table class="table" style="width:90%; margin-left: auto; margin-right: auto; position: sticky; top: 0;">
+                    <thead style="text-align:center;">
+                        <tr>
+                        <th scope="col">Förnamn</th>
+                        <th scope="col">Efternamn</th>
+                        <th scope="col">Adress</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Students != null)
+                        {
+                            foreach (var s in Students)
+                            {
+                                <tr style="text-align:center;">
+                                <td>@s.Name</td>
+                                <td>@s.SecondName</td>
+                                <td>@s.Address</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal" @onclick="@(() => Return.InvokeAsync())">Tillbaka</button>
+                <button type="button" style="background-color:#2c974b" class="btn btn-primary" @onclick="@(() => Next.InvokeAsync())">Nästa</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@if (ShowBackdrop)
+{
+    <div class="modal-backdrop fade show"></div>
+}
+
+
+@code {
+    [Parameter]
+    public EventCallback Return { get; set; }
+    [Parameter]
+    public EventCallback Next { get; set; }
+    [Parameter]
+    public Group Group { get; set; }
+    [Parameter]
+    public List<Student> Students { get; set; }
+
+    public Guid Guid = Guid.NewGuid();
+    public string ModalDisplay = "none;";
+    public string ModalClass = "";
+    public bool ShowBackdrop = false;
+    public int StudentAmount = 0;
+
+    public void Open()
+    {
+        ModalDisplay = "block;";
+        ModalClass = "Show";
+        ShowBackdrop = true;
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        ModalDisplay = "none";
+        ModalClass = "";
+        ShowBackdrop = false;
+        StateHasChanged();
+    }
+    public async Task OnChangeFile(InputFileChangeEventArgs e)
+    {
+        Students.Clear();
+        var singleFile = e.File;
+        var stream = singleFile.OpenReadStream();
+        var csv = new List<string[]>();
+        MemoryStream ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        stream.Close();
+        var outputFileString = System.Text.Encoding.UTF8.GetString(ms.ToArray());
+        var Last = outputFileString.Split("\r\n").Skip(1).ToArray()[^2];
+        foreach (var s in outputFileString.Split("\r\n").Skip(1))
+        {
+            String[] arr = s.Split(",");
+            Student stud = new Student();
+            stud.Name = arr[0];
+            stud.SecondName = arr[1];
+            stud.Address = arr[2];
+            Students.Add(stud);
+            if(s == Last)
+            {
+                StudentAmount = Students.Count();
+                StateHasChanged();
+            }
+        }
+    }
+}

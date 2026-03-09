@@ -1,0 +1,14 @@
+﻿.start-1 {
+    display: flex;
+    height: 89vh;
+    align-items: center;
+    justify-content: center;
+}
+
+.loginPanel {
+    border-radius: 20px;
+    border: 2px solid #424242ff;
+    padding: 20px;
+    background-color: #424242ff
+}
+

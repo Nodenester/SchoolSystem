@@ -1,0 +1,59 @@
+﻿@using SchoolSystem.Data;
+
+<div class="modal @ModalClass" tabindex="-1" role="dialog" style="display:@ModalDisplay">
+    <div class="modal-dialog" role="document" style="display: flex;height: 89vh;align-items: center;justify-content: center;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Laddar...</h5>
+            </div>
+            <div class="modal-body">
+                <div class="progress">
+                    <div class="progress-bar" role="progressbar" style="width: @PP;" aria-valuenow="@SPP" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (ShowBackdrop)
+{
+    <div class="modal-backdrop fade show"></div>
+}
+
+
+@code {
+    public Guid Guid = Guid.NewGuid();
+    public string ModalDisplay = "none;";
+    public string ModalClass = "";
+    public bool ShowBackdrop = false;
+    public string PP { get; set; } = "";
+    public int SPP { get; set; } = 0;
+    public float Pr { get; set; } = 0;
+
+    [Parameter]
+    public int StudAmount { get; set; }
+
+    public void SetProgress()
+    {
+        Pr += 100.0f / StudAmount;
+        PP = (int)Math.Round(Pr, 0) + "%";
+        SPP = (int)Math.Round(Pr, 0);
+        StateHasChanged();
+    }
+
+    public void Open()
+    {
+        ModalDisplay = "block;";
+        ModalClass = "Show";
+        ShowBackdrop = true;
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        ModalDisplay = "none";
+        ModalClass = "";
+        ShowBackdrop = false;
+        StateHasChanged();
+    }
+}

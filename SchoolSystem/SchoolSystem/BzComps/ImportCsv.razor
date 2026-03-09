@@ -1,0 +1,124 @@
+﻿@using MudBlazor
+@using SchoolSystem.Data
+@using System.Globalization;
+@using System.IO;
+
+<div class="row" style="display:flex; height:100vh; align-items: center;justify-content: center;">  
+    <div class="col-md-4" style="border-radius: 5px;border: 2px solid darkslategray;padding: 10px; background-color: darkslategray">
+        <h1 style="justify-content: center; text-align: center;">@Title</h1>
+        <section style="justify-content: center; text-align: center;">
+            @if(step == 0)
+            {
+                <div><input class="textbox" @bind="GroupName" /></div>
+                <br />
+                <div style="text-align: center; width: 100%;">
+                    <div style="float:right"><button class="btn3 blue" @onclick="Next">Nästa</button></div>
+                </div>
+            }
+            else if(step == 1)
+            {
+                <div><InputFile OnChange="OnChange" style="text-align: center" accept=".csv" /></div>
+                <br />
+                <div style="text-align: center; width: 100%;">
+                    <div style="float:left;"><button class="btn2 blue" @onclick="GoBack">Förra</button></div>
+                    <div style="float:right"><button class="btn3 blue" @onclick="Next">Nästa</button></div>
+                </div>
+            }
+            else if(step == 2)
+            {
+                <div><input class="textbox" @bind="SchoolName" /></div>
+                <br />
+                <div style="width: 100%;">
+                    <div style="float:left;"><button class="btn2 blue" @onclick="GoBack">Förra</button></div>
+                    <div style="float:right"><button class="btn3 blue" @onclick="Next">Slutför</button></div>
+                </div>
+            }
+        </section>
+    </div>
+</div>
+<style>
+    .btn2 {
+        border: 2px solid black;
+        border-radius: 10px;
+        border-radius: 10px;
+        background-color: firebrick;
+        color: black;
+        padding: 14px 28px;
+        font-size: 25px;
+        cursor: pointer;
+        text-align: left;
+    }
+
+    .btn3 {
+        border: 2px solid black;
+        border-radius: 10px;
+        background-color: #10a37f;
+        color: black;
+        padding: 14px 28px;
+        font-size: 25px;
+        cursor: pointer;
+        text-align: right;
+    }
+
+    .textbox {
+      width: 90%;
+      height: 40px;
+      padding: 12px 20px;
+      box-sizing: border-box;
+      border: 2px solid darkgrey;
+      border-radius: 4px;
+      background-color: #f8f8f8;
+      font-size: 30px;
+      resize: none;
+    }
+
+    .blue {
+        border: 2px solid darkgrey;
+        padding: 2px;
+    }
+</style>
+
+
+@code {
+    public string GroupName { get; set; }
+    public string SchoolName { get; set; }
+    public int step = 0;
+    public string Title = "Välj grupp namn";
+    public List<Student> Students = new List<Student>();
+    public Group group = new Group();
+
+    public void SetTitle()
+    {
+        if (step == 0)
+        {
+            Title = "Välj grupp namn";
+        }
+        else if(step == 1)
+        {
+            Title = "Välj elevgrupp";
+        }
+        else if(step == 2)
+        {
+            Title = "Välj skola";
+        }
+    }
+
+    public void Next()
+    {
+        step++;
+        SetTitle();
+    }
+
+    public void GoBack()
+    {
+        step--;
+        SetTitle();
+    }
+
+    protected async Task OnChange(InputFileChangeEventArgs e)
+    {
+        //StreamReader reader = new StreamReader(e);
+
+    }
+
+}

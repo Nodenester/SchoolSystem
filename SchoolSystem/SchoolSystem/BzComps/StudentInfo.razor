@@ -1,0 +1,140 @@
+﻿@using SchoolSystem.Data
+@using System.Text.Json;
+@using SchoolSystem.Areas.DataBase
+@inject DB _DB
+@inject TabelDB _TDB
+
+<tr style="text-align:center;">
+    <td>@s.Name</td>
+    <td>@s.SecondName</td>
+    <td>
+        @if(IsEdit)
+        {
+            <input @bind="s.Address" class="inputText" placeholder="t.ex: nårra vägen 12" />
+        }
+        else
+        {
+            <p>@s.Address</p>
+        }
+    </td>
+    <td>@s.Distance m</td>
+    <td>
+        @if(!IsEdit)
+        {
+            if(s.GetBusscard)
+            {
+                if (IsClose())
+                {
+                    <h6><span class="badge alert-warning">Ja</span></h6>
+                }
+                else
+                {
+                    <h6><span class="badge alert-success">Ja</span></h6>
+                }
+            }
+            else
+            {
+                if(IsClose())
+                {
+                    <h6><span class="badge alert-warning">Nej</span></h6>
+                }
+                else
+                {
+                    <h6><span class="badge alert-danger">Nej</span></h6>
+                }
+            }
+        }
+        else
+        {
+            <input @bind="s.GetBusscard" class="form-check-input" type="checkbox" value="" id="flexCheckDefault">
+        }
+    </td>
+    <td>
+        @if(IsEdit)
+        {
+            <div style="display:flex; justify-content:center;">
+            <input @bind="s.ExtraInfo" class="inputText" placeholder="t.ex: Ingen buss station" />
+            </div>
+        }
+        else
+        {
+            @s.ExtraInfo;
+        }
+    </td>
+    <td>
+        <button type="button" style="background-color:#2c974b" class="btn btn-primary btn-sm" @onclick="@isEdit">@EditText</button>
+    </td>
+</tr>
+
+
+
+@code {
+    [Parameter]
+    public Student s { get; set; }
+    [Parameter]
+    public Group group { get; set; }
+
+    private static string key = "REPLACED_GOOGLE_API_KEY";
+    public bool IsEdit { get; set; }
+    public string EditText { get; set; } = "Ändra";
+    public string sAddress { get; set; }
+    DistanceModel dm { get; set; } = new DistanceModel();
+
+    public bool IsClose()
+    {
+        if (s.Distance > 5500 && s.Distance < 6500)
+        {
+            return true;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    public async Task isEdit()
+    {
+        IsEdit = !IsEdit;
+        if (IsEdit)
+        {
+            EditText = "Spara";
+            sAddress = s.Address;
+        }
+        else
+        {
+            EditText = "Ändra";
+            if(sAddress != s.Address)
+            {
+                HttpClient client = new HttpClient();
+                string path = "https://maps.googleapis.com/maps/api/distancematrix/json?";
+                path += "destinations=" + group.SchoolAddress;
+                path += "&origins=" + s.Address;
+                path += "&mode=bicycling&units=imperial%20&key=" + key;
+                HttpResponseMessage response = await client.GetAsync(path);
+                if (response.IsSuccessStatusCode)
+                {
+                    string jsonstring = await response.Content.ReadAsStringAsync();
+                    dm = JsonSerializer.Deserialize<DistanceModel>(jsonstring);
+                }
+                foreach (var r in dm.rows)
+                {   
+                    foreach (var e in r.elements)
+                    {
+                        s.Distance = e.distance.value;
+                        if (s.Distance > 6000)
+                        {
+                            s.GetBusscard = true;
+                        }
+                        else
+                        {
+                            s.GetBusscard = false;
+                        }
+                    }
+                }
+            }
+            using var cn = _DB.Conn;
+            _TDB.EditStudent(cn, s);
+        }
+    }
+
+}

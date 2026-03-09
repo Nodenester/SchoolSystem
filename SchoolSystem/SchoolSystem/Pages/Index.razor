@@ -1,0 +1,318 @@
+﻿@page "/"
+@using Microsoft.AspNetCore.Identity;
+@using SchoolSystem.Pages
+@using SchoolSystem.BzComps
+@using SchoolSystem.Areas.DataBase
+@using System.Linq
+@inject NavigationManager NavManager
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@using SchoolSystem.Data
+@using System.Text.Json;
+@inject IJSRuntime JSRuntime
+@inject DB _DB
+@inject WizardDB _GCE
+@inject TabelDB _TDB
+@inject AuthenticationStateProvider Auth
+@inject UserManager<IdentityUser> _userManager
+@using System.Timers;
+@implements IDisposable;
+
+<ChooseGroupName OnNext="NameToFile" Group="group" @ref="CGN"></ChooseGroupName>
+<ChooseStudentFile Next="FileToSchool" Students="Students" Return="GoBackToName" Group="group" @ref="CSF"></ChooseStudentFile>
+<ChooseSchoolLocation Finnish="Finnish" Return="AddressToFile" Group="group" @ref="CSL"></ChooseSchoolLocation>
+<Loading StudAmount="Students.Count()" @ref="loading"></Loading>
+
+<div class="center-button">
+    <button class="button-3" role="button" @onclick="() => CGN.Open()">Skapa ny grupp</button>
+</div>
+<br />
+<br />
+<br />
+
+
+<div class="">
+    <div class ="col-12">
+        <div class="col-md-3" style="margin-right: auto;margin-left: 0; display:flex; float:left;">
+          <div class="input-group-prepend @sDropped">
+                <button class="btn btn-outline-secondary dropdown-toggle" @onclick="ToggleDropdown" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="@IsDropped">@CurrGroup</button>
+            <div class="dropdown-menu @sDropped">
+                    @if (groups.Count != 0)
+                    {
+                        foreach (var g in groups)
+                        {
+                            <a class="dropdown-item" @onclick="@(r=>LoadStudents(g))" href=" #">@g.Name</a>
+                        }
+                    }
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3" style="margin-left: auto;margin-right: 0; display:flex;">
+            <input @bind="SearchTag" class="inputText" aria-required="true" placeholder="Sök" @bind:event="oninput" @onkeyup="@ResetTimer" />
+        </div>
+    </div>
+    <div style="max-height: 500px; overflow-y:auto">
+        <table class="table" style="width:100%; margin-left: auto; margin-right: auto; position: sticky; top: 0;">
+            <thead style="text-align:center;">
+                <tr>
+                    <th scope="col">Förnamn</th>
+                    <th scope="col">Efternamn</th>
+                    <th scope="col">Adress</th>
+                    <th scope="col">Distans</th>
+                    <th scope="col">Busskort</th>
+                    <th scope="col">Extra info</th>
+                    <th scope="col"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (ShowStudents != null)
+                {
+                    foreach (var s in ShowStudents)
+                    {
+                        <StudentInfo group="CurrG" s="s"></StudentInfo>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code{
+    private ChooseGroupName CGN { get; set; }
+    private ChooseStudentFile CSF { get; set; }
+    private ChooseSchoolLocation CSL { get; set; }
+    private Loading loading { get; set; }
+
+    public Group group = new Group();
+    public List<Student> Students = new List<Student>();
+    DistanceModel dm { get; set; } = new DistanceModel();
+    public IdentityUser ActiveUser { get; set; }
+    public string EntId { get; set; }
+    public List<Student> CurrStudents = new List<Student>();
+    public List<Student> ShowStudents = new List<Student>();
+
+    public List<Group> groups = new List<Group>();
+
+    private static string key = "YOUR_GOOGLE_MAPS_API_KEY";
+    public float Progress { get; set; }
+    public string SearchTag { get; set; }
+    public bool IsDropped { get; set; } = false;
+    public string sDropped { get; set; } = "";
+    public string CurrGroup { get; set; } = "Välj grupp";
+    public Group CurrG { get; set; }
+
+    private Timer aTimer = default!;
+
+    protected override void OnInitialized()
+    {
+        aTimer = new Timer(1000);
+        aTimer.Elapsed += OnUserFinish;
+        aTimer.AutoReset = false;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auser = Auth.GetAuthenticationStateAsync().Result.User;
+        ActiveUser = await _userManager.FindByNameAsync(auser.Identity.Name);
+        using var cn = _DB.Conn;
+        EntId = await _GCE.GetCurEntId(cn, ActiveUser.Id);
+        var Igroups = await _TDB.GetGroups(cn, EntId);
+        groups = Igroups.ToList();
+    }
+
+    void IDisposable.Dispose() => aTimer?.Dispose();
+
+    private async void OnUserFinish(Object? source, ElapsedEventArgs e)
+    {
+        await InvokeAsync(() =>
+        {
+            if (SearchTag != "")
+            {
+                ShowStudents = new List<Student>();
+                foreach (var s in CurrStudents)
+                {
+                    if (AllowShow(s))
+                    {
+                        ShowStudents.Add(s);
+                    }
+                }
+            }
+            else
+            {
+                ShowStudents = CurrStudents;
+            }
+            StateHasChanged();
+        });
+    }
+
+    void ResetTimer(KeyboardEventArgs e)
+    {
+        aTimer.Stop();
+        aTimer.Start();
+    }
+
+    public void NameToFile()
+    {
+        CGN.Close();
+        CSF.Open();
+    } 
+
+    public void GoBackToName()
+    {
+        CSF.Close();
+        CGN.Open();
+    }
+    public void FileToSchool()
+    {
+        CSF.Close();
+        CSL.Open();
+    }
+    public void AddressToFile()
+    {
+        CSL.Close();
+        CSF.Open();
+    }
+
+    public void ToggleDropdown()
+    {
+        IsDropped = !IsDropped;
+        if (IsDropped)
+        {
+            sDropped = "show";
+            StateHasChanged();
+        }
+        else
+        {
+            sDropped = "";
+            StateHasChanged();
+        }
+    }
+
+    public async Task LoadStudents(Group g)
+    {
+        using var cn = _DB.Conn;
+        var CS = await _TDB.GetStudents(cn, g.Id);
+        CurrStudents = CS.ToList();
+        ShowStudents = CurrStudents;
+        CurrGroup = g.Name;
+        CurrG = g;
+        if (IsDropped)
+        {
+            ToggleDropdown();
+        }
+        StateHasChanged();
+    }
+
+    //        ShowStudents = CurrStudents.Where((i)=>i.Name==SearchTag).ToList();
+
+    public bool AllowShow(Student s)
+    {
+        bool retur = false;
+        if(SearchTag.Contains(" "))
+        {
+            var SearchWords = SearchTag.Split(" ");
+            if (SearchWords.Length == 2)
+            {
+                if ((s.Name.ToLower().Contains(SearchWords[0].ToLower()) || s.SecondName.ToLower().Contains(SearchWords[0].ToLower()) || s.Address.ToLower().Contains(SearchWords[0].ToLower()) || s.GetBusscard.ToString().ToLower().Contains(SearchWords[0].ToLower())) && (s.Name.ToLower().Contains(SearchWords[1].ToLower()) || s.SecondName.ToLower().Contains(SearchWords[1].ToLower()) || s.Address.ToLower().Contains(SearchWords[1].ToLower()) || s.GetBusscard.ToString().ToLower().Contains(SearchWords[1].ToLower())))
+                {
+                    retur = true;
+                }
+            }
+            else
+            {
+                foreach (var sw in SearchWords)
+                {
+                    if (s.Name.ToLower().Contains(sw.ToLower()) || s.SecondName.ToLower().Contains(sw.ToLower()) || s.Address.ToLower().Contains(sw.ToLower()) || s.GetBusscard.ToString().ToLower().Contains(sw.ToLower()))
+                    {
+                        retur = true;
+                    }
+                    else if (sw.ToLower().Contains("varning") && s.Distance > 5500 && s.Distance < 6500)
+                    {
+                        retur = true;
+                    }
+                    else if (sw.ToLower().Contains("ja") && s.GetBusscard == true)
+                    {
+                        retur = true;
+                    }
+                    else if (sw.ToLower().Contains("nej") && s.GetBusscard == false)
+                    {
+                        retur = true;
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (s.Name.ToLower().Contains(SearchTag.ToLower()) || s.SecondName.ToLower().Contains(SearchTag.ToLower()) || s.Address.ToLower().Contains(SearchTag.ToLower()) || s.GetBusscard.ToString().ToLower().Contains(SearchTag.ToLower()))
+            {
+                retur = true;
+            }
+            else if (SearchTag.ToLower().Contains("varning") && s.Distance > 5500 && s.Distance < 6500)
+            {
+                retur = true;
+            }
+            else if (SearchTag.ToLower().Contains("ja") && s.GetBusscard == true)
+            {
+                retur = true;
+            }
+            else if (SearchTag.ToLower().Contains("nej") && s.GetBusscard == false)
+            {
+                retur = true;
+            }
+        }
+        return retur;
+    }
+
+    public async void Finnish()
+    {
+        group.Id = Guid.NewGuid().ToString();
+        using (var cn = _DB.Conn)
+        {
+            CSL.Close();
+            loading.Open();
+            group.SchoolId = EntId;
+            _GCE.CreateGroup(cn, group);
+            foreach(Student s in Students)
+            {
+                loading.SetProgress();
+                s.Id = Guid.NewGuid().ToString();
+                s.GroupId = group.Id;
+                s.SchoolId = group.SchoolId;
+                HttpClient client = new HttpClient();
+                string path = "https://maps.googleapis.com/maps/api/distancematrix/json?";
+                path += "destinations=" + group.SchoolAddress;
+                path += "&origins=" + s.Address;
+                path += "&mode=bicycling&units=imperial%20&key=" + key;
+                HttpResponseMessage response = await client.GetAsync(path);
+                if (response.IsSuccessStatusCode)
+                {
+                    string jsonstring = await response.Content.ReadAsStringAsync();
+                    dm = JsonSerializer.Deserialize<DistanceModel>(jsonstring);
+                }
+                foreach (var r in dm.rows)
+                {
+                    foreach (var e in r.elements)
+                    {
+                        s.Distance = e.distance.value;
+                        if (s.Distance > 6000)
+                        {
+                            s.GetBusscard = true;
+                        }
+                        else
+                        {
+                            s.GetBusscard = false;
+                        }
+                    }
+                }
+                _GCE.CreateStudent(cn, s);
+            }
+            await LoadStudents(group);
+            loading.Close();
+            Progress = 0;
+            Students.Clear();
+            groups.Add(group);
+            group = new Group();
+            StateHasChanged();
+        }
+    }
+}
